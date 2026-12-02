@@ -103,6 +103,10 @@ docker compose logs --tail=100
 浏览器。多人开发时应使用可撤销的代理标记，绝不能在公网 Explorer 中配置生产用
 Shodan Key。
 
+Nginx 使用容器的系统 CA 证书包验证 HTTPS 上游证书，并核对证书中的主机名。若上游
+使用私有 CA 签发的证书，请将可信的 PEM 证书包以只读方式挂载到 Explorer 容器的
+`/etc/ssl/certs/ca-certificates.crt`，并保留部署仍需要的公共根证书。
+
 ### 直连 Shodan
 
 设置以下变量即可让 Explorer 容器直接使用 Shodan：
