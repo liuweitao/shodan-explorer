@@ -10,7 +10,7 @@ in the v1 Compose file.
 
 - Vue 2 and Vue CLI are replaced by Vue 3, TypeScript, and Vite.
 - Local frontend builds require Node.js 24.22.1 or newer in the Node 24 line and
-  pnpm 11.21. The project uses a frozen lockfile.
+  the pnpm version pinned in `frontend/package.json`. The project uses a frozen lockfile.
 - The Explorer address changes from port 80 to `http://127.0.0.1:8080`. The
   container port also changes to 8080.
 - Proxy administration moves to `http://127.0.0.1:8081/admin`. It is bound to

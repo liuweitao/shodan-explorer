@@ -46,11 +46,21 @@ not exposed through the Explorer port.
 ## Requirements
 
 - Docker Engine with Docker Compose v2; or
-- Node.js 24.22.1 or newer in the Node 24 line and pnpm 11.21 for local frontend work.
+- Node.js 24.22.1 or newer in the Node 24 line and pnpm 12.25 for local frontend work.
+  CI and the Docker builder use Node.js 24.23.0.
 
 The complete Compose stack currently requires `linux/amd64` because the pinned
 `shodan-proxy v1.0.3` image does not publish an arm64 runtime image. The Explorer
 image itself is built for amd64 and arm64.
+
+## Deployment options
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https%3A%2F%2Fgithub.com%2Fliuweitao%2Fshodan-explorer%2Ftree%2Fmain%2Ffrontend)
+
+Deploy the read-only Explorer on Cloudflare Workers Free without installing developer tools.
+Open your deployment and connect with a Shodan API key to query real data. Visitors to a
+shared deployment use their own keys. Docker Compose provides the bundled proxy, key pool,
+and administration. See the [Cloudflare deployment guide](docs/CLOUDFLARE.md).
 
 ## Quick start
 
@@ -102,6 +112,7 @@ docker compose logs --tail=100
 | ------------------------------ | --------------------------------- | ----------------------------------------------------------------------------------------- |
 | `SHODAN_API_KEY`               | `shodanproxy`                     | Gateway marker or a caller-owned Shodan key sent using the standard `key` query parameter |
 | `SHODAN_BASE_URL`              | `http://shodan-proxy:8080`        | Nginx upstream; may point to another Shodan-compatible base URL                           |
+| `SHODAN_DIRECT_API_KEY`        | unset                             | Server-side Shodan key for Trends, DNSDB, and monitored asset streams                     |
 | `SHODAN_EXPLORER_BIND_ADDRESS` | `127.0.0.1`                       | Host address publishing the Explorer                                                      |
 | `SHODAN_EXPLORER_PORT`         | `8080`                            | Explorer host port                                                                        |
 | `SHODAN_PROXY_ADMIN_PORT`      | `8081`                            | Local-only proxy administration port                                                      |
@@ -116,6 +127,17 @@ bundle and checks that the certificate matches the upstream hostname. For an
 upstream signed by a private CA, mount a trusted PEM bundle read-only at
 `/etc/ssl/certs/ca-certificates.crt` on the Explorer container. Include any public
 roots the deployment still needs.
+
+### Specialized API credentials
+
+Trends, DNSDB, and monitored asset streams use `SHODAN_DIRECT_API_KEY`. The
+server sends this key only to the corresponding Shodan hosts and publishes
+only an enabled flag in runtime configuration. A Shodan subscription may be
+required. Anyone who can access the Explorer can use these enabled routes,
+so protect access before configuring this key on a shared deployment.
+
+InternetDB, CVEDB, Certificate Transparency and Geonet endpoints can be used
+without configuring a key.
 
 ### Direct Shodan mode
 
@@ -138,7 +160,7 @@ Start only the pinned proxy, prepare the Vite environment, and run the frontend:
 ```sh
 docker compose up -d shodan-proxy
 cd frontend
-cp .env.example .env.local
+cp .env.vite.example .env.local
 corepack enable
 pnpm install --frozen-lockfile
 pnpm dev
@@ -164,8 +186,7 @@ pnpm audit --audit-level=moderate
   `pnpm-lock.yaml`.
 - Newly published packages are held for seven days by default.
 - Transitive Git, URL, and other exotic dependency sources are blocked.
-- Dependency build scripts are blocked unless explicitly approved; only `esbuild`
-  is currently allowed.
+- Dependency build scripts are blocked. The locked toolchain requires no approvals.
 - CI installs with `--frozen-lockfile`, reviews dependency changes, audits the complete
   dependency graph, and builds the container.
 - Actions auto-merges eligible frontend updates and compatible Docker base-image
@@ -181,7 +202,9 @@ pnpm audit --audit-level=moderate
 The UI covers search, on-demand scanning, network alerts, notifiers, directory
 methods, enterprise bulk data and organization methods, account information, DNS,
 utilities, and API plan information. The proxy's `blocked_paths` configuration may
-intentionally deny sensitive endpoints.
+intentionally deny sensitive endpoints. The workbench also includes Trends,
+monitored asset stream previews, CVEDB, InternetDB, DNSDB, Certificate
+Transparency and Geonet. See the [API coverage audit](docs/SHODAN_API_COVERAGE.md).
 
 ## Repository layout
 
@@ -189,7 +212,7 @@ intentionally deny sensitive endpoints.
 shodan-explorer/
 ├── .github/                 CI, releases, and dependency updates
 ├── config/                  Safe examples; runtime secrets are ignored
-├── docs/                    Migration notes
+├── docs/                    Migration and API coverage
 ├── frontend/
 │   ├── public/              Static runtime defaults
 │   ├── src/                 Vue 3 and TypeScript application

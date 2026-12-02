@@ -6,25 +6,21 @@ export interface ApiDefinition {
   endpoint: string
   params: string[]
   optionalParams?: string[]
+  queryParams?: string[]
   method?: HttpMethod
   selectOptions?: Record<string, string[]>
   jsonParams?: string[]
   jsonBody?: string[]
-}
-
-export interface LegacyApiDefinition extends ApiDefinition {
-  request: null
-  response: null
+  integerBodyParams?: string[]
+  parameterHelp?: Record<string, string>
+  auth?: 'public' | 'direct'
+  stream?: boolean
 }
 
 export interface ApiGroup {
   name: string
   chineseName: string
   apis: ApiDefinition[]
-}
-
-export interface LegacyApiGroup extends Omit<ApiGroup, 'apis'> {
-  apis: LegacyApiDefinition[]
 }
 
 export type FormValue = string | number | boolean | Record<string, unknown> | unknown[]
@@ -42,6 +38,7 @@ export interface PreparedRequest {
   url: string
   init: RequestInit
   snapshot: RequestSnapshot
+  stream: boolean
 }
 
 export interface ApiErrorPayload {

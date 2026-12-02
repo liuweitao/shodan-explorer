@@ -12,6 +12,7 @@ services:
     environment:
       SHODAN_API_KEY: ${SHODAN_API_KEY:-shodanproxy}
       SHODAN_BASE_URL: ${SHODAN_BASE_URL:-http://shodan-proxy:8080}
+      SHODAN_DIRECT_API_KEY: ${SHODAN_DIRECT_API_KEY:-}
     restart: unless-stopped
     init: true
     read_only: true

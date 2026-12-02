@@ -3,10 +3,10 @@
   "version": "2.0.1",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@11.21.0",
+  "packageManager": "pnpm@12.25.1",
   "engines": {
     "node": ">=24.22.1 <25",
-    "pnpm": ">=11.21.0 <12"
+    "pnpm": ">=12.25.1 <13"
   },
   "scripts": {
     "dev": "vite",
@@ -18,7 +18,13 @@
     "test:watch": "vitest",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check": "prettier --check . && eslint . --max-warnings=0 && vue-tsc --noEmit && vitest run && vite build"
+    "check": "prettier --check . && eslint . --max-warnings=0 && vue-tsc --noEmit && vitest run && vite build",
+    "cloudflare:build": "pnpm build && pnpm cloudflare:assets",
+    "cloudflare:dev": "pnpm cloudflare:build && wrangler dev --ip 127.0.0.1",
+    "cloudflare:check": "pnpm cloudflare:build && wrangler deploy --dry-run",
+    "cloudflare:deploy": "pnpm build && pnpm run deploy",
+    "cloudflare:assets": "node -e \"require('node:fs').copyFileSync('cloudflare/_headers', 'dist/_headers')\"",
+    "deploy": "pnpm cloudflare:assets && wrangler deploy"
   },
   "dependencies": {
     "vue": "3.5.46"
@@ -32,12 +38,13 @@
     "eslint": "10.15.0",
     "eslint-plugin-vue": "10.12.1",
     "globals": "17.14.0",
-    "jsdom": "30.1.3",
+    "jsdom": "31.0.1",
     "prettier": "3.10.1",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.73.0",
+    "typescript-eslint": "8.74.0",
     "vite": "8.3.8",
     "vitest": "5.1.1",
-    "vue-tsc": "3.3.14"
+    "vue-tsc": "3.3.14",
+    "wrangler": "4.168.0"
   }
 }

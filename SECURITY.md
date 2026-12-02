@@ -36,6 +36,20 @@ Use these controls together:
 - rotate Shodan keys and the admin password after suspected exposure; and
 - review access logs and Shodan credit usage regularly.
 
+Specialized routes for Trends, DNSDB, and monitored asset streams use
+`SHODAN_DIRECT_API_KEY` on the Explorer server. Requests bypass the bundled proxy
+and its IP and path filters. Restrict access to the Explorer itself before enabling
+these routes. The runtime configuration exposes the enabled flag only, and the
+server forwards this credential to fixed Shodan hosts over verified HTTPS.
+
+The Cloudflare deployment takes each caller's Shodan key in the Authorization
+header and forwards read-only requests to fixed Shodan services. The browser
+keeps the key in memory for the current tab. The Worker does not store it or
+include it in runtime configuration, URL parameters on the Explorer origin, or
+the displayed request snapshot. Routes whose upstream does not check Shodan
+credentials validate the key against the Shodan plan endpoint first.
+See the [Cloudflare deployment guide](docs/CLOUDFLARE.md).
+
 ## Known shodan-proxy v1.0.3 limitations
 
 The proxy is intentionally pinned and is not modified by this repository. Its current
@@ -78,7 +92,7 @@ permission issues in that advisory do not apply to this project's Node 24 target
 Node 24.19.0, previously selected for CI and local development, predates these
 fixes. Use **Node 24.22.1 or a newer patched Node 24 release**. CI and release
 validation read `.nvmrc`; the frontend engine floor and Docker build image must be
-updated alongside it. The build image is pinned to the verified 24.22.1 digest.
+reviewed alongside it. CI and the build image use 24.23.0.
 
 | Surface | Assessment |
 | --- | --- |

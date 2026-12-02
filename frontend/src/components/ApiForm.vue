@@ -11,13 +11,14 @@ interface DynamicParameter {
 
 const props = defineProps<{
   api: ApiDefinition
+  disabled?: boolean
 }>()
 
 const emit = defineEmits<{
   submit: [formData: FormData]
 }>()
 
-const formData = reactive<Record<string, string>>({})
+const formData = reactive<Record<string, string>>(Object.create(null) as Record<string, string>)
 const dynamicParameters = ref<DynamicParameter[]>([])
 const validationError = ref('')
 let nextDynamicId = 0
@@ -74,8 +75,9 @@ function processParameter(output: FormData, parameter: string, value: string): b
 }
 
 function onSubmit() {
+  if (props.disabled) return
   validationError.value = ''
-  const output: FormData = {}
+  const output = Object.create(null) as FormData
 
   for (const [parameter, value] of Object.entries(formData)) {
     if (!processParameter(output, parameter, value)) return
@@ -89,7 +91,17 @@ function onSubmit() {
       validationError.value = 'Add at least one named parameter.'
       return
     }
-    for (const item of completed) output[item.name] = item.value
+    for (const item of completed) {
+      if (
+        item.name.toLowerCase() === 'key' ||
+        Object.hasOwn(formData, item.name) ||
+        Object.hasOwn(output, item.name)
+      ) {
+        validationError.value = `Parameter names must be unique and cannot replace built-in fields (${item.name}).`
+        return
+      }
+      output[item.name] = item.value
+    }
   }
 
   emit('submit', output)
@@ -111,6 +123,7 @@ watch(() => props.api, resetForm, { immediate: true })
     </div>
 
     <code class="endpoint-path">{{ api.endpoint }}</code>
+    <p v-if="api.stream">Preview up to 20 events over 30 seconds from your monitored assets.</p>
 
     <form @submit.prevent="onSubmit">
       <div class="form-grid">
@@ -186,7 +199,11 @@ watch(() => props.api, resetForm, { immediate: true })
               type="text"
               required
               autocomplete="off"
+              :aria-describedby="api.parameterHelp?.[parameter] ? `help-${parameter}` : undefined"
             />
+            <small v-if="api.parameterHelp?.[parameter]" :id="`help-${parameter}`">
+              {{ api.parameterHelp[parameter] }}
+            </small>
           </template>
         </div>
 
@@ -199,6 +216,7 @@ watch(() => props.api, resetForm, { immediate: true })
             v-if="hasSelectOptions(parameter)"
             :id="`parameter-${parameter}`"
             v-model="formData[parameter]"
+            :aria-describedby="api.parameterHelp?.[parameter] ? `help-${parameter}` : undefined"
           >
             <option value="">Not set</option>
             <option v-for="option in api.selectOptions?.[parameter]" :key="option" :value="option">
@@ -219,14 +237,20 @@ watch(() => props.api, resetForm, { immediate: true })
             v-model.trim="formData[parameter]"
             type="text"
             autocomplete="off"
+            :aria-describedby="api.parameterHelp?.[parameter] ? `help-${parameter}` : undefined"
           />
+          <small v-if="api.parameterHelp?.[parameter]" :id="`help-${parameter}`">
+            {{ api.parameterHelp[parameter] }}
+          </small>
         </div>
       </div>
 
       <p v-if="validationError" class="validation-error" role="alert">{{ validationError }}</p>
 
       <div class="form-actions">
-        <button class="button button-primary" type="submit">Send request</button>
+        <button class="button button-primary" type="submit" :disabled="disabled">
+          Send request
+        </button>
       </div>
     </form>
   </section>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 import JsonTree from '@/components/JsonTree.vue'
 import type { RequestSnapshot } from '@/types/api'
@@ -13,8 +13,16 @@ const props = defineProps<{
   isLoading: boolean
 }>()
 
+const emit = defineEmits<{ cancel: [] }>()
+
 const activeTab = ref<OutputTab>('tree')
 const copyStatus = ref('')
+watch(
+  () => props.request,
+  () => {
+    copyStatus.value = ''
+  }
+)
 
 const formattedResponse = computed(() => {
   if (typeof props.response === 'string') return props.response
@@ -36,13 +44,14 @@ async function copyToClipboard() {
 }
 
 function saveToFile() {
+  const isText = typeof props.response === 'string'
   const blob = new Blob([formattedResponse.value ?? ''], {
-    type: 'application/json;charset=utf-8'
+    type: isText ? 'text/plain;charset=utf-8' : 'application/json;charset=utf-8'
   })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = 'shodan-response.json'
+  link.download = isText ? 'shodan-response.txt' : 'shodan-response.json'
   link.click()
   window.setTimeout(() => URL.revokeObjectURL(url), 0)
 }
@@ -102,6 +111,7 @@ function saveToFile() {
         <div v-if="isLoading" class="loading-state">
           <span class="spinner" aria-hidden="true" />
           <p>Waiting for Shodan…</p>
+          <button class="button button-quiet" type="button" @click="emit('cancel')">Cancel</button>
         </div>
 
         <template v-else-if="hasResponse">
