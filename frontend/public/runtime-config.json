@@ -1,3 +1,4 @@
 {
-  "shodanApiKey": "shodanproxy"
+  "shodanApiKey": "shodanproxy",
+  "directApiEnabled": false
 }

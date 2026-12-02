@@ -41,10 +41,19 @@ Explorer Nginx ── Docker 内部网络 ──► shodan-proxy :8080 ──►
 ## 环境要求
 
 - Docker Engine 与 Docker Compose v2；或者
-- 本地前端开发使用 Node.js 24.22.1 以上的 Node 24 版本，以及 pnpm 11.21。
+- 本地前端开发使用 Node.js 24.22.1 或更新的 Node 24 版本，以及 pnpm 12.25。
+  CI 和 Docker 构建使用 Node.js 24.23.0。
 
 由于固定的 `shodan-proxy v1.0.3` 没有发布 arm64 运行镜像，完整 Compose 栈当前
 需要 `linux/amd64`。Explorer 镜像本身支持 amd64 和 arm64。
+
+## 部署方式
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https%3A%2F%2Fgithub.com%2Fliuweitao%2Fshodan-explorer%2Ftree%2Fmain%2Ffrontend)
+
+点击按钮可部署到 Cloudflare Workers Free，无需安装开发工具。打开部署地址后，
+输入自己的 Shodan API Key 即可查询真实数据。共享部署时，每位使用者使用自己的 Key。
+Docker Compose 提供内置代理、Key 池及管理后台。详见 [部署指南](docs/CLOUDFLARE.md)。
 
 ## 快速开始
 
@@ -94,6 +103,7 @@ docker compose logs --tail=100
 | ------------------------------ | --------------------------------- | -------------------------------------------------------------- |
 | `SHODAN_API_KEY`               | `shodanproxy`                     | 通过标准 `key` 查询参数发送的网关标记或调用者自己的 Shodan Key |
 | `SHODAN_BASE_URL`              | `http://shodan-proxy:8080`        | Nginx 上游，可替换为其他兼容 Shodan 的 Base URL                |
+| `SHODAN_DIRECT_API_KEY`        | 未设置                            | Trends、DNSDB 和监控资产流使用的服务端 Shodan Key                 |
 | `SHODAN_EXPLORER_BIND_ADDRESS` | `127.0.0.1`                       | Explorer 在宿主机上的监听地址                                  |
 | `SHODAN_EXPLORER_PORT`         | `8080`                            | Explorer 宿主机端口                                            |
 | `SHODAN_PROXY_ADMIN_PORT`      | `8081`                            | 仅限本机的代理管理端口                                         |
@@ -106,6 +116,14 @@ Shodan Key。
 Nginx 使用容器的系统 CA 证书包验证 HTTPS 上游证书，并核对证书中的主机名。若上游
 使用私有 CA 签发的证书，请将可信的 PEM 证书包以只读方式挂载到 Explorer 容器的
 `/etc/ssl/certs/ca-certificates.crt`，并保留部署仍需要的公共根证书。
+
+### 专用接口凭据
+
+Trends、DNSDB 和监控资产流使用 `SHODAN_DIRECT_API_KEY`。服务端仅向对应的 Shodan
+域名发送此 Key，浏览器的运行时配置仅包含启用状态。接口可能要求对应的 Shodan 套餐。
+能访问 Explorer 的用户均可调用已启用的接口，共享部署时应先限制访问。
+
+InternetDB、CVEDB、证书透明度和 Geonet 接口可直接使用，无需配置 Key。
 
 ### 直连 Shodan
 
@@ -127,7 +145,7 @@ URL，还必须将配置中的 Key 换成真实 Shodan Key。
 ```sh
 docker compose up -d shodan-proxy
 cd frontend
-cp .env.example .env.local
+cp .env.vite.example .env.local
 corepack enable
 pnpm install --frozen-lockfile
 pnpm dev
@@ -152,7 +170,7 @@ pnpm audit --audit-level=moderate
 - 直接依赖使用精确版本，完整依赖图固定在 `pnpm-lock.yaml`。
 - 新发布的软件包默认经过七天观察期。
 - 禁止传递依赖使用 Git、任意 URL 等非常规来源。
-- 依赖构建脚本默认禁止，当前只允许经过审核的 `esbuild`。
+- 禁止依赖构建脚本，当前锁定的工具链无需批准任何脚本。
 - CI 使用冻结锁文件安装，审查依赖变更，审计完整依赖图并构建容器。
 - Actions 在全部 CI 通过后自动合并符合条件的前端依赖、Docker 基础镜像补丁和 digest 更新。
   大版本和工作流变更由维护者审核。
@@ -165,6 +183,8 @@ pnpm audit --audit-level=moderate
 
 界面覆盖搜索、按需扫描、网络告警、通知器、目录、企业批量数据与组织管理、账户、
 DNS、工具和 API 套餐信息。代理的 `blocked_paths` 配置可能会主动拒绝敏感接口。
+工作台同时覆盖 Trends、监控资产流预览、CVEDB、InternetDB、DNSDB、证书透明度和
+Geonet。详见 [API 覆盖审计](docs/SHODAN_API_COVERAGE.md)。
 
 ## 项目结构
 
@@ -172,7 +192,7 @@ DNS、工具和 API 套餐信息。代理的 `blocked_paths` 配置可能会主�
 shodan-explorer/
 ├── .github/                 CI、发布和依赖更新
 ├── config/                  安全示例；运行时密钥已忽略
-├── docs/                    迁移说明
+├── docs/                    迁移与 API 覆盖说明
 ├── frontend/
 │   ├── public/              静态运行时默认值
 │   ├── src/                 Vue 3 与 TypeScript 应用

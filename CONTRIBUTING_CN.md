@@ -18,7 +18,7 @@
 ```sh
 git clone https://github.com/liuweitao/shodan-explorer.git
 cd shodan-explorer/frontend
-cp .env.example .env.local
+cp .env.vite.example .env.local
 corepack enable
 pnpm install --frozen-lockfile
 pnpm dev

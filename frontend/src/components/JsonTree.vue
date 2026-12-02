@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 
 defineOptions({ name: 'JsonTree' })
 
@@ -10,6 +10,12 @@ const props = withDefaults(
   }>(),
   { depth: 0 }
 )
+
+const expanded = ref(props.depth === 0)
+
+function syncExpansion(event: Event) {
+  expanded.value = (event.currentTarget as HTMLDetailsElement).open
+}
 
 const isContainer = computed(() => props.data !== null && typeof props.data === 'object')
 const entries = computed<[string, unknown][]>(() => {
@@ -30,9 +36,9 @@ const primitiveType = computed(() => (props.data === null ? 'null' : typeof prop
 </script>
 
 <template>
-  <details v-if="isContainer" class="json-node" :open="depth < 1">
+  <details v-if="isContainer" class="json-node" :open="expanded" @toggle="syncExpansion">
     <summary>{{ containerLabel }}</summary>
-    <ul>
+    <ul v-if="expanded">
       <li v-for="([key, value], index) in entries" :key="key">
         <span class="json-key">{{ Array.isArray(data) ? `[${key}]` : key }}</span>
         <span aria-hidden="true">: </span>

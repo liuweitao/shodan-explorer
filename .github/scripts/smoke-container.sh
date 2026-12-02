@@ -104,9 +104,15 @@ check_upstream 200
 curl --fail --silent --show-error --max-time 3 "$base_url/" \
   | grep --fixed-strings 'id="app"' >/dev/null
 curl --fail --silent --show-error --max-time 3 "$base_url/runtime-config.json" \
-  | jq -e '.shodanApiKey == "shodanproxy"' >/dev/null
+  | jq -e '.shodanApiKey == "shodanproxy" and .directApiEnabled == false' >/dev/null
 test "$(curl --silent --show-error --max-time 3 --output /dev/null --write-out '%{http_code}' \
   "$base_url/admin")" = "404"
+test "$(curl --silent --show-error --max-time 3 --output /dev/null --write-out '%{http_code}' \
+  "$base_url/data-api/trends/api/v1/search?query=example")" = "503"
+test "$(curl --silent --show-error --max-time 3 --output /dev/null --write-out '%{http_code}' \
+  "$base_url/data-api/stream/shodan/banners")" = "404"
+test "$(curl --silent --show-error --max-time 3 --output /dev/null --write-out '%{http_code}' \
+  --request POST "$base_url/data-api/cvedb/cve/CVE-2000-0001")" = "405"
 stop_frontend
 
 trusted_ca="type=bind,src=$certs/ca.crt,dst=/etc/ssl/certs/ca-certificates.crt,readonly"

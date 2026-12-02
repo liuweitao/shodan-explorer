@@ -1,0 +1,13 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "shodan-explorer",
+  "main": "./cloudflare/worker.ts",
+  "compatibility_date": "2026-11-24",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./dist",
+    "run_worker_first": ["/runtime-config.json"]
+  },
+  "observability": { "enabled": false }
+}

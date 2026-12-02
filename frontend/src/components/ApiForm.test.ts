@@ -39,4 +39,16 @@ describe('ApiForm', () => {
     expect(wrapper.emitted('submit')).toBeUndefined()
     expect(wrapper.get('[role="alert"]').text()).toContain('must contain valid JSON')
   })
+
+  it('prevents dynamic fields from replacing path parameters', async () => {
+    const wrapper = mount(ApiForm, {
+      props: { api: { ...api, params: ['id', '**args'], optionalParams: [] } }
+    })
+    await wrapper.get('#parameter-id').setValue('notifier')
+    await wrapper.get('#dynamic-name-0').setValue('id')
+    await wrapper.get('#dynamic-value-0').setValue('replacement')
+    await wrapper.get('form').trigger('submit')
+    expect(wrapper.emitted('submit')).toBeUndefined()
+    expect(wrapper.get('[role="alert"]').text()).toContain('cannot replace built-in fields')
+  })
 })
