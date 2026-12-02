@@ -20,6 +20,7 @@ RUN pnpm run build
 FROM nginx:1.31.10-alpine3.24@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae AS runtime
 
 RUN apk upgrade --no-cache && \
+    apk add --no-cache ca-certificates && \
     rm -f /etc/nginx/conf.d/default.conf && \
     mkdir -p /var/cache/nginx /docker-entrypoint.d && \
     chown -R nginx:nginx /var/cache/nginx /docker-entrypoint.d /usr/share/nginx/html

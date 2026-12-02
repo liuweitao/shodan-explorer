@@ -111,6 +111,12 @@ docker compose logs --tail=100
 clients put the key in the query string. Use the disposable proxy marker for shared
 development. Never put a production Shodan key into a publicly reachable Explorer.
 
+Nginx verifies HTTPS upstream certificates against the container's system CA
+bundle and checks that the certificate matches the upstream hostname. For an
+upstream signed by a private CA, mount a trusted PEM bundle read-only at
+`/etc/ssl/certs/ca-certificates.crt` on the Explorer container. Include any public
+roots the deployment still needs.
+
 ### Direct Shodan mode
 
 The Explorer container can use Shodan directly by setting:
