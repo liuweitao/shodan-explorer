@@ -84,6 +84,11 @@ image itself is built for amd64 and arm64.
    password immediately. For a remote host, keep port 8081 bound to localhost and
    use an SSH tunnel.
 
+To deploy the published image, use the Compose file from the matching
+[GitHub Release](https://github.com/liuweitao/shodan-explorer/releases). Run
+`docker compose pull frontend shodan-proxy` followed by
+`docker compose up --no-build -d`.
+
 To inspect the stack:
 
 ```sh
@@ -100,7 +105,7 @@ docker compose logs --tail=100
 | `SHODAN_EXPLORER_BIND_ADDRESS` | `127.0.0.1`                       | Host address publishing the Explorer                                                      |
 | `SHODAN_EXPLORER_PORT`         | `8080`                            | Explorer host port                                                                        |
 | `SHODAN_PROXY_ADMIN_PORT`      | `8081`                            | Local-only proxy administration port                                                      |
-| `SHODAN_EXPLORER_IMAGE`        | `liuweitao/shodan-explorer:2.0.0` | Optional immutable Explorer image override                                                |
+| `SHODAN_EXPLORER_IMAGE`        | `liuweitao/shodan-explorer:2.0.0` | Optional Explorer version or digest override                                                |
 
 `SHODAN_API_KEY` is delivered to the browser at runtime because Shodan-compatible
 clients put the key in the query string. Use the disposable proxy marker for shared
@@ -144,7 +149,7 @@ pnpm lint
 pnpm typecheck
 pnpm test
 pnpm build
-pnpm audit --audit-level=high
+pnpm audit --audit-level=moderate
 ```
 
 ## Dependency policy
@@ -157,8 +162,9 @@ pnpm audit --audit-level=high
   is currently allowed.
 - CI installs with `--frozen-lockfile`, reviews dependency changes, audits the complete
   dependency graph, and builds the container.
-- Actions auto-merges compatible frontend Dependabot updates after every CI gate passes.
-  Major upgrades, container images, and workflow changes require manual review; add
+- Actions auto-merges eligible frontend updates and compatible Docker base-image
+  patches or digest refreshes after every CI gate passes. Major upgrades and
+  workflow changes require manual review. Add
   `do-not-automerge` to keep a PR manual. See [automation policy](SECURITY.md#dependency-auto-merge).
 - Release images include an SBOM and build provenance.
 - Weekly routine updates are grouped into frontend, container, and Actions PRs;
@@ -193,7 +199,9 @@ shodan-explorer/
 ## Upgrading from v1
 
 Version 2 changes the Node toolchain, host port, frontend framework, runtime config,
-and public proxy routing. Follow [the v2 migration guide](docs/MIGRATION_V2.md).
+and public proxy routing. Docker Hub's `latest` remains on v1 during the rollout.
+Use the v2 Compose file and an explicit version or digest. Follow
+[the v2 migration guide](docs/MIGRATION_V2.md).
 
 ## Contributing
 

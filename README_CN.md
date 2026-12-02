@@ -77,6 +77,10 @@ Explorer Nginx ── Docker 内部网络 ──► shodan-proxy :8080 ──►
    `admin` / `shodanproxy`，登录后必须立即修改密码。远程主机应继续让 8081 端口
    仅监听本机，并通过 SSH 隧道管理。
 
+使用发布镜像时，请采用 [GitHub Release](https://github.com/liuweitao/shodan-explorer/releases)
+对应版本的 Compose 文件，先运行 `docker compose pull frontend shodan-proxy`，
+再运行 `docker compose up --no-build -d`。
+
 检查运行状态：
 
 ```sh
@@ -93,7 +97,7 @@ docker compose logs --tail=100
 | `SHODAN_EXPLORER_BIND_ADDRESS` | `127.0.0.1`                       | Explorer 在宿主机上的监听地址                                  |
 | `SHODAN_EXPLORER_PORT`         | `8080`                            | Explorer 宿主机端口                                            |
 | `SHODAN_PROXY_ADMIN_PORT`      | `8081`                            | 仅限本机的代理管理端口                                         |
-| `SHODAN_EXPLORER_IMAGE`        | `liuweitao/shodan-explorer:2.0.0` | 可选的不可变 Explorer 镜像覆盖值                               |
+| `SHODAN_EXPLORER_IMAGE`        | `liuweitao/shodan-explorer:2.0.0` | 可选的 Explorer 镜像版本或 digest 覆盖值                               |
 
 由于兼容 Shodan 的客户端将 Key 放在查询参数中，`SHODAN_API_KEY` 会在运行时提供给
 浏览器。多人开发时应使用可撤销的代理标记，绝不能在公网 Explorer 中配置生产用
@@ -136,7 +140,7 @@ pnpm lint
 pnpm typecheck
 pnpm test
 pnpm build
-pnpm audit --audit-level=high
+pnpm audit --audit-level=moderate
 ```
 
 ## 依赖安全策略
@@ -146,7 +150,8 @@ pnpm audit --audit-level=high
 - 禁止传递依赖使用 Git、任意 URL 等非常规来源。
 - 依赖构建脚本默认禁止，当前只允许经过审核的 `esbuild`。
 - CI 使用冻结锁文件安装，审查依赖变更，审计完整依赖图并构建容器。
-- Actions 在全部 CI 通过后自动合并兼容的前端 Dependabot 更新；大版本、容器和工作流变更仍需人工审核。
+- Actions 在全部 CI 通过后自动合并符合条件的前端依赖、Docker 基础镜像补丁和 digest 更新。
+  大版本和工作流变更由维护者审核。
   添加 `do-not-automerge` 标签可保留人工处理，详见 [自动合并策略](SECURITY.md#dependency-auto-merge)。
 - 发布镜像附带 SBOM 和构建来源证明。
 - 常规更新每周按前端、容器、Actions 分组，大版本单独审核；版本更新 PR 同时最多四个，安全更新单独处理。
@@ -179,7 +184,8 @@ shodan-explorer/
 ## 从 v1 升级
 
 v2 调整了 Node 工具链、宿主机端口、前端框架、运行时配置和代理公开路由。请按照
-[v2 迁移指南](docs/MIGRATION_V2.md) 操作。
+[v2 迁移指南](docs/MIGRATION_V2.md) 操作。迁移期间 Docker Hub 的 `latest` 继续指向 v1。
+部署 v2 时请选用配套的 Compose 文件，并指定镜像版本或 digest。
 
 ## 参与贡献
 

@@ -82,3 +82,20 @@ main sweeps re-evaluate existing green results because token-triggered events ca
 suppress the next workflow_run. Only the known approval-only duplicate may coexist
 with a successful dispatch; actual failed/pending CI and branch-protection blocks
 continue to prevent merging. No extra token or write permission is needed.
+
+## Releasing a stable version
+
+1. Merge the version bump and release documentation through a pull request.
+   Confirm CI has passed on the exact `main` commit you plan to release.
+2. Create an annotated tag on that commit. Its name must be `v` followed by the
+   stable version in `frontend/package.json`. Push only that tag.
+3. Wait for **Publish container image**. It validates the source and checks both
+   native architectures against the same Docker Hub digest before publishing
+   the exact version and creating the GitHub Release. The workflow leaves the
+   Docker Hub `latest` tag on v1 during the v2 rollout.
+4. Check the version tag and digest on Docker Hub, the digest in the GitHub
+   Release, and the supported platforms. Re-run the same release workflow if
+   a step fails after promotion. A retry verifies any existing version and
+   fails if its source or digest differs.
+
+For deployment and rollback, see the [v2 migration guide](docs/MIGRATION_V2.md).
