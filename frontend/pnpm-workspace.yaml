@@ -6,14 +6,17 @@ overrides:
   'brace-expansion@>=5.0.0 <5.0.12': 5.0.12
   'source-map-js@>=1.0.0 <1.2.2': 1.2.2
   'postcss-selector-parser@>=7.0.0 <7.1.6': 7.1.6
-  # GHSA-3g3m-2fjr-6pw4 / GHSA-g3hv-75wg-m249. Parent ranges still use
-  # vulnerable majors; keep the override bounded and exercise their consumers.
-  'glob@>=13.0.0 <14.0.2': 14.0.3
-  'minimatch@>=10.0.0 <11.0.1': 11.0.4
+  # Patched versions for ESLint and the Vue test tooling.
+  'cross-spawn@>=7.0.0 <7.1.0': 7.1.0
+  'glob@>=13.0.0 <14.0.6': 14.0.6
+  'minimatch@>=10.0.0 <11.0.8': 11.0.8
 
 # Hold newly published packages for seven days so compromised releases have
 # time to be detected before they enter the lockfile.
 minimumReleaseAge: 10080
+# GHSA-ghv9-86vm-4v8m. Remove when this version clears the seven-day hold.
+minimumReleaseAgeExclude:
+  - cross-spawn@7.1.0
 
 # pnpm blocks dependency lifecycle scripts by default. Vite needs esbuild's
 # verified platform binary setup, so it is the only approved build dependency.
