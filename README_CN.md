@@ -97,7 +97,7 @@ docker compose logs --tail=100
 | `SHODAN_EXPLORER_BIND_ADDRESS` | `127.0.0.1`                       | Explorer 在宿主机上的监听地址                                  |
 | `SHODAN_EXPLORER_PORT`         | `8080`                            | Explorer 宿主机端口                                            |
 | `SHODAN_PROXY_ADMIN_PORT`      | `8081`                            | 仅限本机的代理管理端口                                         |
-| `SHODAN_EXPLORER_IMAGE`        | `liuweitao/shodan-explorer:2.0.0` | 可选的 Explorer 镜像版本或 digest 覆盖值                               |
+| `SHODAN_EXPLORER_IMAGE`        | `liuweitao/shodan-explorer:2.0.1` | 可选的 Explorer 镜像版本或 digest 覆盖值                               |
 
 由于兼容 Shodan 的客户端将 Key 放在查询参数中，`SHODAN_API_KEY` 会在运行时提供给
 浏览器。多人开发时应使用可撤销的代理标记，绝不能在公网 Explorer 中配置生产用

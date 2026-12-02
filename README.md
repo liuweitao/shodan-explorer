@@ -105,7 +105,7 @@ docker compose logs --tail=100
 | `SHODAN_EXPLORER_BIND_ADDRESS` | `127.0.0.1`                       | Host address publishing the Explorer                                                      |
 | `SHODAN_EXPLORER_PORT`         | `8080`                            | Explorer host port                                                                        |
 | `SHODAN_PROXY_ADMIN_PORT`      | `8081`                            | Local-only proxy administration port                                                      |
-| `SHODAN_EXPLORER_IMAGE`        | `liuweitao/shodan-explorer:2.0.0` | Optional Explorer version or digest override                                                |
+| `SHODAN_EXPLORER_IMAGE`        | `liuweitao/shodan-explorer:2.0.1` | Optional Explorer version or digest override                                                |
 
 `SHODAN_API_KEY` is delivered to the browser at runtime because Shodan-compatible
 clients put the key in the query string. Use the disposable proxy marker for shared

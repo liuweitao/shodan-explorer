@@ -2,7 +2,7 @@ services:
   frontend:
     build:
       context: ./frontend
-    image: ${SHODAN_EXPLORER_IMAGE:-liuweitao/shodan-explorer:2.0.0}
+    image: ${SHODAN_EXPLORER_IMAGE:-liuweitao/shodan-explorer:2.0.1}
     ports:
       - "${SHODAN_EXPLORER_BIND_ADDRESS:-127.0.0.1}:${SHODAN_EXPLORER_PORT:-8080}:8080"
     depends_on:
