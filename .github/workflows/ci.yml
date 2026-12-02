@@ -98,31 +98,7 @@ jobs:
           no-cache-filters: runtime
 
       - name: Smoke-test the hardened container
-        shell: bash
-        run: |
-          container_id=$(docker run --detach --read-only \
-            --tmpfs /tmp:rw,noexec,nosuid,size=16m,uid=101,gid=101,mode=0750 \
-            --tmpfs /var/cache/nginx:rw,noexec,nosuid,size=16m,uid=101,gid=101,mode=0750 \
-            --env SHODAN_BASE_URL=http://127.0.0.1:9 \
-            --publish 127.0.0.1:8080:8080 \
-            shodan-explorer:ci)
-          trap 'docker rm --force "$container_id" >/dev/null' EXIT
-
-          for attempt in {1..20}; do
-            if curl --fail --silent http://127.0.0.1:8080/healthz >/dev/null; then
-              break
-            fi
-            if [ "$attempt" -eq 20 ]; then
-              docker logs "$container_id"
-              exit 1
-            fi
-            sleep 1
-          done
-
-          curl --fail --silent http://127.0.0.1:8080/runtime-config.json \
-            | grep --fixed-strings '"shodanApiKey":"shodanproxy"'
-          test "$(curl --silent --output /dev/null --write-out '%{http_code}' \
-            http://127.0.0.1:8080/admin)" = "404"
+        run: bash .github/scripts/smoke-container.sh shodan-explorer:ci
 
       - name: Scan the container image
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0

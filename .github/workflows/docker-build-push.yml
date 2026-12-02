@@ -12,47 +12,182 @@ concurrency:
   group: publish-${{ github.ref }}
   cancel-in-progress: false
 
+env:
+  IMAGE_REPOSITORY: liuweitao/shodan-explorer
+
 jobs:
-  frontend:
-    name: Frontend checks
+  preflight:
+    name: Verify release tag and source
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: frontend
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      version: ${{ steps.source.outputs.version }}
+      revision: ${{ steps.source.outputs.revision }}
     steps:
-      - name: Check out repository
+      - name: Check out release source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
 
-      - name: Enable the pinned package manager
-        run: corepack enable
+      - name: Check version, ancestry, and CI
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          version="$(node -p 'require("./frontend/package.json").version')"
+          if [[ ! "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] ||
+             [[ "$GITHUB_REF" != "refs/tags/v$version" ]]; then
+            echo "::error::The release tag must match the stable version in frontend/package.json."
+            exit 1
+          fi
+          revision="$(git rev-parse HEAD)"
+          if ! git merge-base --is-ancestor "$revision" refs/remotes/origin/main; then
+            echo "::error::The release commit must be on main."
+            exit 1
+          fi
+          passed="$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
+            -f branch=main -f head_sha="$revision" -f status=success \
+            --jq '[.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch")] | length')"
+          if [[ "$passed" == 0 ]]; then
+            echo "::error::The tagged commit needs a successful push or dispatched CI run on main."
+            exit 1
+          fi
+          printf 'version=%s\nrevision=%s\n' "$version" "$revision" >> "$GITHUB_OUTPUT"
 
-      - name: Install frozen dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Install frozen dependencies and run frontend gates
+        working-directory: frontend
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+          pnpm run check
+          pnpm audit --audit-level=moderate
 
-      - name: Run the complete quality gate
-        run: pnpm run check
-
-      - name: Audit the complete dependency graph
-        run: pnpm audit --audit-level=moderate
-
-  docker:
-    name: Build and publish
-    needs: frontend
+  candidate:
+    name: Build release candidate
+    needs: preflight
     runs-on: ubuntu-latest
+    timeout-minutes: 40
+    outputs:
+      digest: ${{ steps.existing.outputs.digest || steps.build.outputs.digest }}
     steps:
-      - name: Check out repository
+      - name: Check out release source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Look for a previously promoted version
+        id: existing
+        env:
+          VERSION: ${{ needs.preflight.outputs.version }}
+        run: |
+          digest="$(bash .github/scripts/docker-hub-digest.sh "$IMAGE_REPOSITORY" "$VERSION")"
+          printf 'digest=%s\n' "$digest" >> "$GITHUB_OUTPUT"
 
       - name: Set up QEMU
+        if: steps.existing.outputs.digest == ''
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
 
       - name: Set up Docker Buildx
+        if: steps.existing.outputs.digest == ''
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - name: Sign in to Docker Hub
+        if: steps.existing.outputs.digest == ''
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Generate image metadata
+        if: steps.existing.outputs.digest == ''
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: docker.io/${{ env.IMAGE_REPOSITORY }}
+          flavor: latest=false
+          tags: type=semver,pattern={{version}}
+
+      - name: Push the candidate by digest
+        if: steps.existing.outputs.digest == ''
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ./frontend
+          platforms: linux/amd64,linux/arm64
+          outputs: type=image,name=docker.io/${{ env.IMAGE_REPOSITORY }},push-by-digest=true,name-canonical=true,push=true
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          no-cache-filters: runtime
+          provenance: mode=max
+          sbom: true
+
+  verify:
+    name: Verify release image (${{ matrix.arch }})
+    needs: [preflight, candidate]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Check out release source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify and smoke-test the exact candidate
+        id: image
+        shell: bash
+        env:
+          ARCH: ${{ matrix.arch }}
+          DIGEST: ${{ needs.candidate.outputs.digest }}
+          REVISION: ${{ needs.preflight.outputs.revision }}
+          VERSION: ${{ needs.preflight.outputs.version }}
+        run: |
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          image="docker.io/$IMAGE_REPOSITORY@$DIGEST"
+          docker pull --platform "linux/$ARCH" "$image"
+          test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image")" = "linux/$ARCH"
+          test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")" = "$REVISION"
+          test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' "$image")" = "$VERSION"
+          bash .github/scripts/smoke-container.sh "$image"
+          printf 'ref=%s\n' "$image" >> "$GITHUB_OUTPUT"
+
+      - name: Scan the exact candidate
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ steps.image.outputs.ref }}
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: CRITICAL,HIGH
+
+  publish:
+    name: Promote the verified Docker Hub digest
+    needs: [preflight, candidate, verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out release source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Sign in to Docker Hub
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -60,26 +195,67 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Generate image metadata
-        id: meta
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
-        with:
-          images: ${{ secrets.DOCKERHUB_USERNAME }}/shodan-explorer
-          tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
-      - name: Build and push the multi-platform image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: ./frontend
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-          no-cache-filters: runtime
-          provenance: mode=max
-          sbom: true
+      - name: Publish the exact version tag
+        shell: bash
+        env:
+          DIGEST: ${{ needs.candidate.outputs.digest }}
+          VERSION: ${{ needs.preflight.outputs.version }}
+        run: |
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          existing="$(bash .github/scripts/docker-hub-digest.sh "$IMAGE_REPOSITORY" "$VERSION")"
+          if [[ -z "$existing" ]]; then
+            docker buildx imagetools create --tag "docker.io/$IMAGE_REPOSITORY:$VERSION" \
+              "docker.io/$IMAGE_REPOSITORY@$DIGEST"
+          elif [[ "$existing" != "$DIGEST" ]]; then
+            echo "::error::The version already points to a different digest."
+            exit 1
+          fi
+          for attempt in {1..10}; do
+            published="$(bash .github/scripts/docker-hub-digest.sh "$IMAGE_REPOSITORY" "$VERSION")"
+            if [[ "$published" == "$DIGEST" ]]; then
+              printf 'Published %s:%s at %s\n' "$IMAGE_REPOSITORY" "$VERSION" "$DIGEST"
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "::error::Docker Hub did not confirm the verified digest for the version tag."
+          exit 1
+
+  release:
+    name: Publish GitHub Release
+    needs: [preflight, candidate, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Publish release notes and the image digest
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIGEST: ${{ needs.candidate.outputs.digest }}
+          VERSION: ${{ needs.preflight.outputs.version }}
+        run: |
+          tag="v$VERSION"
+          existing="$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate \
+            --jq ".[] | select(.tag_name == \"$tag\") | .id")"
+          if [[ -n "$existing" ]]; then
+            gh api "repos/$GITHUB_REPOSITORY/releases/$existing" \
+              --jq 'select(.draft == false and .prerelease == false) | .body' \
+              | grep --fixed-strings "$IMAGE_REPOSITORY@$DIGEST" >/dev/null
+            exit
+          fi
+          notes="$(
+            if [[ "$VERSION" == "2.0.0" ]]; then
+              printf "This release moves the frontend to Vue 3 and Vite and changes the default Explorer port from 80 to 8080. Docker Hub latest continues to serve v1 during the migration.\n\n"
+            fi
+            printf 'Pull `%s:%s` or pin the verified index `%s@%s`.\n\n' \
+              "$IMAGE_REPOSITORY" "$VERSION" "$IMAGE_REPOSITORY" "$DIGEST"
+            printf 'The Explorer image supports Linux amd64 and arm64. The bundled Compose stack requires amd64.\n\n'
+            printf 'See the [v2 migration and rollback guide](https://github.com/%s/blob/%s/docs/MIGRATION_V2.md).\n' \
+              "$GITHUB_REPOSITORY" "$tag"
+          )"
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "$tag" --generate-notes --notes "$notes"

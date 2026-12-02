@@ -75,3 +75,17 @@ main 的 CI 成功后，自动化会将符合条件的 Dependabot 前端依赖�
 由于令牌触发的事件可能抑制下一条 workflow_run，每日 main 检查成功后还会复核已有的
 成功结果。只有这种已知的待批准重复运行可以与全绿的显式 CI 并存；真实失败、运行中的
 CI 和分支保护阻断仍会阻止合并。不需要额外令牌或写权限。
+
+## 发布稳定版
+
+1. 通过 PR 合并版本号和发布文档，确认要发布的 `main` 提交已通过 CI。
+2. 在该提交上创建附注标签。标签名应为 `v` 加上 `frontend/package.json`
+   中的稳定版本号，仅推送该标签。
+3. 等待 **Publish container image**。工作流校验发布来源，在两个原生架构上
+   检查 Docker Hub 的同一 digest，通过后才发布完整版本标签和 GitHub Release。
+   v2 迁移期间 Docker Hub 的 `latest` 继续指向 v1。
+4. 在 Docker Hub 和 GitHub Release 核对版本、digest 和平台。镜像发布后如果
+   后续步骤失败，重新运行同一个工作流。重试会验证已有版本，若来源或 digest
+   不符则停止。
+
+部署和回滚步骤见 [v2 迁移指南](docs/MIGRATION_V2.md)。

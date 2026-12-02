@@ -1,56 +1,62 @@
 # Migrating from Shodan Explorer v1 to v2
 
-Version 2 modernizes the frontend and changes several deployment defaults. Back up
-the proxy configuration directory before upgrading; it contains administrator
-settings and Shodan keys.
+Version 2 changes the Explorer port, its frontend toolchain, and how Nginx loads
+configuration and forwards requests. Use the v2 Compose file with the v2 image.
+The Docker Hub `latest` tag remains on v1 during this rollout. To keep an older
+installation on v1, set its frontend image to `liuweitao/shodan-explorer:v1.0.0`
+in the v1 Compose file.
 
 ## Breaking changes
 
 - Vue 2 and Vue CLI are replaced by Vue 3, TypeScript, and Vite.
-- npm's floating install is replaced by pnpm 11 with a frozen lockfile.
-- Node.js 24.15 or newer in the Node 24 line is required for local builds.
-- The default Explorer host URL changes from port 80 to
-  `http://127.0.0.1:8080`.
-- Proxy administration moves to the local-only
-  `http://127.0.0.1:8081/admin` endpoint and is blocked on the Explorer listener.
-- Runtime frontend configuration moves from an inline script to a non-cacheable
-  `/runtime-config.json` response.
-- Nginx no longer forwards every missing path to the proxy. Only documented Shodan
-  API prefixes are allowed.
-- Bulma, Axios, core-js, Vue Router, and vue-json-pretty are removed.
+- Local frontend builds require Node.js 24.22.1 or newer in the Node 24 line and
+  pnpm 11.21. The project uses a frozen lockfile.
+- The Explorer address changes from port 80 to `http://127.0.0.1:8080`. The
+  container port also changes to 8080.
+- Proxy administration moves to `http://127.0.0.1:8081/admin`. It is bound to
+  localhost and blocked on the Explorer listener.
+- The browser loads configuration from the non-cacheable
+  `/runtime-config.json` endpoint.
+- Nginx forwards only the supported Shodan API paths to the proxy.
+- The Explorer image supports Linux amd64 and arm64. The full Compose stack
+  requires amd64 because the bundled `shodan-proxy:1.0.3` image is amd64-only.
 
-## Upgrade procedure
+## Upgrade an existing deployment
 
-1. Stop the old stack without deleting its configuration:
-
-   ```sh
-   docker compose down
-   ```
-
-2. Make a protected backup of `config/`.
-
-3. Pull v2 and create `.env` from `.env.example`.
-
-4. Compare the existing proxy settings with `config/config.example.yaml`. Do not
-   overwrite an existing `config.yaml` or `shodan_keys.yaml`.
-
-5. Confirm that `allowed_ips` is not empty, `trusted_proxies` is narrow, and the
-   administrator password has been changed from its documented default.
-
-6. Build and start the new stack:
+1. From the v1 checkout, record the image digests of the running Explorer and
+   proxy for rollback. Stop the old stack with `docker compose down` and keep
+   a protected backup of its Compose file, any `.env` file, and the entire
+   `config/` directory. The configuration contains administrator settings and
+   Shodan keys.
+2. Check out the `v2.0.0` Git tag and create a v2 `.env` from `.env.example`.
+   Carry over the live `config/config.yaml` and `config/shodan_keys.yaml`, then
+   compare them with the shipped examples. Confirm that `allowed_ips` is
+   nonempty, `trusted_proxies` is narrow, and the proxy administrator password
+   has been changed from its documented default.
+3. Use the default Explorer image `liuweitao/shodan-explorer:2.0.0` or set
+   `SHODAN_EXPLORER_IMAGE` to the digest reference in the
+   [GitHub Release](https://github.com/liuweitao/shodan-explorer/releases/tag/v2.0.0).
+   Pull the release images and start the v2 stack without rebuilding:
 
    ```sh
-   docker compose up --build -d
+   docker compose pull frontend shodan-proxy
+   docker compose up --no-build -d
    ```
 
-7. Verify both health states, open the Explorer, and test a low-cost endpoint such
-   as `/api-info` only if it is permitted by `blocked_paths`.
+   To build from the checked-out source, use `docker compose up --build -d` instead.
+4. Run `docker compose ps` to check both services. Open
+   <http://127.0.0.1:8080> and check that `/healthz` responds. Verify that
+   `/admin` returns 404 on port 8080 and is available only through
+   <http://127.0.0.1:8081/admin>. Test a read-only API route permitted by your
+   `blocked_paths` configuration.
 
-8. Confirm that `/admin` returns 404 through port 8080 and is available only through
-   `127.0.0.1:8081`.
+The bundled proxy only forwards request bodies for `POST`. Operations that
+require a `PUT` body, such as updating a notifier, may fail through that proxy.
 
-## Rollback
+## Roll back
 
-Stop v2, restore the protected configuration backup if it was changed, and redeploy
-the previous immutable image tag. Never roll back by deleting the configuration
-directory, because it contains the proxy's Shodan key pool.
+Stop v2 with `docker compose down`. Restore the saved v1 Compose file, environment,
+and backed-up proxy configuration if it changed. Use the recorded v1 image digests
+for both services or keep the v1 Explorer on `liuweitao/shodan-explorer:v1.0.0`.
+Start the v1 stack with `docker compose up --no-build -d` and verify the old
+port and configuration before putting it back into service.
