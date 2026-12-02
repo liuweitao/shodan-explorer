@@ -28,14 +28,14 @@ in the v1 Compose file.
    a protected backup of its Compose file, any `.env` file, and the entire
    `config/` directory. The configuration contains administrator settings and
    Shodan keys.
-2. Check out the `v2.0.0` Git tag and create a v2 `.env` from `.env.example`.
+2. Check out the `v2.0.1` Git tag and create a v2 `.env` from `.env.example`.
    Carry over the live `config/config.yaml` and `config/shodan_keys.yaml`, then
    compare them with the shipped examples. Confirm that `allowed_ips` is
    nonempty, `trusted_proxies` is narrow, and the proxy administrator password
    has been changed from its documented default.
-3. Use the default Explorer image `liuweitao/shodan-explorer:2.0.0` or set
+3. Use the default Explorer image `liuweitao/shodan-explorer:2.0.1` or set
    `SHODAN_EXPLORER_IMAGE` to the digest reference in the
-   [GitHub Release](https://github.com/liuweitao/shodan-explorer/releases/tag/v2.0.0).
+   [GitHub Release](https://github.com/liuweitao/shodan-explorer/releases/tag/v2.0.1).
    Pull the release images and start the v2 stack without rebuilding:
 
    ```sh
