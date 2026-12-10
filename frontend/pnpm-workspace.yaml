@@ -12,16 +12,13 @@ overrides:
   'source-map-js@>=1.0.0 <1.2.2': 1.2.4
   'postcss-selector-parser@>=7.0.0 <7.1.6': 7.2.1
   # Patched versions for ESLint and the Vue test tooling.
-  'cross-spawn@>=7.0.0 <7.1.0': 7.1.0
+  'cross-spawn@>=7.0.0 <7.1.1': 7.1.1
   'glob@>=13.0.0 <14.0.6': 14.0.6
   'minimatch@>=10.0.0 <11.0.8': 11.0.9
 
 # Hold newly published packages for seven days so compromised releases have
 # time to be detected before they enter the lockfile.
 minimumReleaseAge: 10080
-# GHSA-ghv9-86vm-4v8m. Remove when this version clears the seven-day hold.
-minimumReleaseAgeExclude:
-  - cross-spawn@7.1.0
 
 # The Cloudflare CLI uses optional platform binaries without install scripts.
 allowBuilds:
