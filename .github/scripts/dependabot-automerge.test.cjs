@@ -146,7 +146,11 @@ function fixture() {
     refresh: () =>
       refresh({
         github,
-        context: { repo: { owner: "owner", repo: "repo" } },
+        context: Object.create({
+          get repo() {
+            return { owner: "owner", repo: "repo" };
+          },
+        }),
         core: {
           info: (message) => state.messages.push(message),
           warning: (message) => state.messages.push(message),

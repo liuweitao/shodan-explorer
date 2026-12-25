@@ -297,7 +297,7 @@ async function refresh({ github, context, core }) {
             github,
             core,
             context: {
-              ...context,
+              repo,
               payload: { workflow_run: { id: latest.id } },
             },
           });
